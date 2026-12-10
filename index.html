@@ -174,6 +174,10 @@ table.grid{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width:
 @media(prefers-color-scheme:dark){.grid tr.cur td{background:rgba(0,194,168,.2)}.grid tr.nxt td{background:rgba(143,124,242,.22)}}
 .grid tr.past td,.grid tr.past th{color:#a9b3c1;background:rgba(120,135,155,.08);font-weight:400}
 .grid tr.past td.cellbtn{cursor:default}
+.grid tr.past th:first-child{background:#eceff3;color:#8d98a8}
+.grid td:first-child,.grid th:first-child{background-clip:padding-box}
+.drow .l{min-width:0}
+.drow .l>span:last-child{min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .grid tr.past td.paid{opacity:.7}
 .grid tr.past td.tint,.grid tr.past td.ovr,.grid tr.past td.rem.neg{background:rgba(120,135,155,.08);color:#a9b3c1;font-weight:400}
 .grid td.paid{text-decoration:line-through;opacity:.5}
@@ -1747,7 +1751,7 @@ function importFile(file){
 /* ---------- events ---------- */
 let swallow=false;
 /* ---------- always-fresh loading (GitHub Pages caches pages for minutes) ---------- */
-const BUILD='20261210-1723';
+const BUILD='20261210-1728';
 try{if(/[?&]u=\d+/.test(location.search))history.replaceState(null,'',location.pathname+location.hash)}catch(_){}
 function hardRefresh(btn){
   if(btn&&btn.classList)btn.classList.add('spin');
