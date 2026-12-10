@@ -51,9 +51,10 @@ main{padding:0 16px;display:flex;flex-direction:column;gap:16px;min-width:0;max-
 .side{position:fixed;left:0;right:0;bottom:0;z-index:4;background:var(--surface);border-top:1px solid var(--line);padding:6px 8px calc(8px + env(safe-area-inset-bottom))}
 .brand,.side-foot{display:none}
 nav{display:flex}
-nav button{flex:1;border:0;background:transparent;color:var(--muted);font:inherit;font-size:12px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 4px;cursor:pointer;border-radius:14px}
+nav button{flex:1;min-width:0;border:0;background:transparent;color:var(--muted);font:inherit;font-size:12px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 4px;cursor:pointer;border-radius:14px}
 nav button svg{width:22px;height:22px}
 nav button[aria-current="page"]{color:var(--accent);background:var(--accent-soft);font-weight:600}
+nav .navadd{color:#fff}
 /* cycle view */
 .cyc{display:flex;flex-direction:column;gap:16px}
 .cnav{display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -193,7 +194,7 @@ table.grid{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width:
 .entry:first-child{border-top:0}
 .entry strong{display:block;font-weight:600}
 .entry small{color:var(--muted);font-size:12px}
-.fab{position:fixed;bottom:84px;right:16px;z-index:3;border:0;border-radius:99px;padding:14px 22px;font:inherit;font-family:var(--display);font-weight:600;background:linear-gradient(135deg,#00c2a8,#2f6bff);color:#fff;box-shadow:0 10px 24px rgba(47,107,255,.4);cursor:pointer}
+.fab{display:none!important;position:fixed;bottom:84px;right:16px;z-index:3;border:0;border-radius:99px;padding:14px 22px;font:inherit;font-family:var(--display);font-weight:600;background:linear-gradient(135deg,#00c2a8,#2f6bff);color:#fff;box-shadow:0 10px 24px rgba(47,107,255,.4);cursor:pointer}
 /* sheets */
 .overlay{position:fixed;inset:0;background:rgba(10,16,40,.55);display:flex;align-items:flex-end;justify-content:center;z-index:8}
 .sheet{width:100%;max-width:560px;background:var(--surface);border-radius:24px 24px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;max-height:92%;overflow:auto}
@@ -379,13 +380,14 @@ header h1{background:var(--grad);-webkit-background-clip:text;background-clip:te
 .fgrp{background:color-mix(in srgb,var(--accent) 7%,var(--surface))}
 .grid tr.cur td,.grid tr.cur th{box-shadow:inset 0 0 0 9999px rgba(18,214,196,.06)}
 .badge,.chipacct{box-shadow:0 6px 16px -8px var(--glow)}
+nav .navadd{color:#fff;background:linear-gradient(135deg,#00c2a8,#6b8cff 55%,#f59ad0);font-weight:600;box-shadow:0 8px 20px -6px var(--glow)}
 @media(max-width:899px){
+  nav button{font-size:11px}
   .side{left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));border:1px solid var(--glassline);border-radius:26px;padding:6px;background:var(--glass);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);box-shadow:0 16px 40px -10px var(--glow)}
   nav button{border-radius:20px;transition:background .2s,color .2s}
   nav button[aria-current="page"]{background:var(--grad);color:#fff;box-shadow:0 8px 20px -6px var(--glow)}
   nav button[aria-current="page"] svg{animation:pop .4s ease}
-  .content{padding-bottom:112px}
-  .fab{bottom:96px}
+  .content{padding-bottom:124px}
 }
 @media(min-width:900px){
   .side{background:var(--glass);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
@@ -429,7 +431,9 @@ body.locked{overflow:hidden}
 .grid td.spl::after,.grid td.paidsp::after{content:'↪';color:#c25aa0;font-size:11px;margin-left:2px}
 .grid td.paidsp{background:rgba(199,140,243,.14);text-decoration:none;opacity:1}
 
-header .hr{display:flex;align-items:center;gap:8px;min-width:0}
+header .hr{display:flex;align-items:center;gap:8px;min-width:0;flex:none}
+header>div:first-child{min-width:0;flex:1}
+@media(max-width:420px){header h1{font-size:21px}header .hr>*:not(.rfbtn){max-width:128px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}}
 .rfbtn{flex:none;width:38px;height:38px;border-radius:50%;border:0;background:var(--surface);color:var(--ink);box-shadow:var(--shadow);display:grid;place-items:center;cursor:pointer}
 .rfbtn:active{transform:scale(.92)}.rfbtn.spin svg{animation:rfspin .7s linear infinite}@keyframes rfspin{to{transform:rotate(360deg)}}
 
@@ -1417,11 +1421,11 @@ function render(){
   if(s.tab!=='cards')s.resetArm=false;
   const oldTbl=document.querySelector('.tbl'),keep=oldTbl?{t:oldTbl.scrollTop,l:oldTbl.scrollLeft}:null;
   const body=s.tab==='month'?viewMonth():s.tab==='table'?viewTable():viewCards()+viewSettings();
-  const nav=[['month','ค่าใช้จ่าย',ic.cal],['table','ตารางภาพรวม',ic.tbl],['cards','ตั้งค่าบัตรและอื่นๆ',ic.set]]
-    .map(x=>'<button data-act="tab" data-t="'+x[0]+'"'+(s.tab===x[0]?' aria-current="page"':'')+'>'+x[2]+x[1]+'</button>').join('');
+  const nav=[['month','ค่าใช้จ่าย',ic.cal],['table','ตารางภาพรวม',ic.tbl],['cards','ตั้งค่า',ic.set]]
+    .map(x=>'<button data-act="tab" data-t="'+x[0]+'"'+(s.tab===x[0]?' aria-current="page"':'')+'>'+x[2]+x[1]+'</button>').join('')+'<button type="button" class="navadd" data-act="add" aria-label="ลงรายการใหม่"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>ลงรายการ</button>';
   document.getElementById('app').innerHTML='<div class="shell"><aside class="side"><div class="brand"><span class="logo">'+LOGO+'</span>My Financial Planner</div><nav>'+nav+'</nav><div class="side-foot">ข้อมูลของคุณ</div></aside>'
     +'<div class="content"><header><div><h1>'+TITLES[s.tab]+'</h1><p>วันนี้ '+WD[TODAY.getDay()]+' '+dm(TODAY)+' '+(TODAY.getFullYear()+543)+'</p></div><div class="hr">'+chipHtml()+'<button type="button" class="rfbtn" data-act="refresh" aria-label="รีเฟรชหน้า" title="รีเฟรชหน้า"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button></div></header><main>'+body+'</main></div>'
-    +'<button class="fab" data-act="add" aria-label="ลงรายการ"><span class="fabw">'+WALLET+'</span><span>ลงรายการ</span></button></div>';
+    +'</div>';
   const tb=document.querySelector('.tbl');
   if(tb){
     if(keep){tb.scrollTop=keep.t;tb.scrollLeft=keep.l}
@@ -1738,7 +1742,7 @@ function importFile(file){
 /* ---------- events ---------- */
 let swallow=false;
 /* ---------- always-fresh loading (GitHub Pages caches pages for minutes) ---------- */
-const BUILD='20261210-1655';
+const BUILD='20261210-1700';
 try{if(/[?&]u=\d+/.test(location.search))history.replaceState(null,'',location.pathname+location.hash)}catch(_){}
 function hardRefresh(btn){
   if(btn&&btn.classList)btn.classList.add('spin');
