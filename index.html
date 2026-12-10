@@ -1279,6 +1279,19 @@ function detailInner(){
    +'<div style="display:flex;gap:8px"><button class="btn ghost" data-act="close" style="flex:1">ปิด</button><button class="btn" data-act="add" data-id="'+col+'" style="flex:1">+ ลงรายการ</button></div>';
 }
 /* adding/removing an item keeps a hand-edited cell total in step (override moves by the same amount) */
+/* one source of truth: a cell total = typed base + items. A typed total >= items is stored as base (so every screen agrees);
+   only a total below the items stays a hard override. */
+function setCellTotal(col,mi,v){
+  const k=col+'-'+mi,E=entryAmt(col,mi);
+  if(v>=E){delete s.over[k];const b=r2(v-E);if(b>0)s.baseEdit[k]=b;else delete s.baseEdit[k]}
+  else s.over[k]=v;
+}
+function normOver(){
+  Object.keys(s.over||{}).forEach(k=>{
+    const i=k.lastIndexOf('-'),col=k.slice(0,i),mi=+k.slice(i+1),v=s.over[k];
+    if(v>=entryAmt(col,mi)){setCellTotal(col,mi,v)}
+  });
+}
 function shiftOver(e,sign){
   Object.keys(e.amounts||{}).forEach(m=>{const k=e.col+'-'+m;if(k in s.over)s.over[k]=Math.max(0,r2(s.over[k]+sign*(e.amounts[m]||0)))});
 }
@@ -1454,6 +1467,7 @@ function applyData(d){
   s.n=d.n||3;s.sal=pad(d.sal);s.carry=pad(d.carry||[],0);s.paid=d.paid||{};s.entries=d.entries||[];s.baseEdit=d.baseEdit||{};s.over=d.over||{};
   COLS=d.cols;s.hol=d.hol||[];setHol(s.hol);
   s.mi=cur();
+  try{normOver()}catch(_){}
   return true;
 }
 function saveLocal(){
@@ -1724,7 +1738,7 @@ function importFile(file){
 /* ---------- events ---------- */
 let swallow=false;
 /* ---------- always-fresh loading (GitHub Pages caches pages for minutes) ---------- */
-const BUILD='20261210-1652';
+const BUILD='20261210-1655';
 try{if(/[?&]u=\d+/.test(location.search))history.replaceState(null,'',location.pathname+location.hash)}catch(_){}
 function hardRefresh(btn){
   if(btn&&btn.classList)btn.classList.add('spin');
@@ -1865,11 +1879,11 @@ function onField(e){
   }
   if(id==='c-amt'&&s.cellsel){
     const {col,mi}=s.cellsel,raw=e.target.value.replace(/[^\d.]/g,''),v=pnum(raw),k=col+'-'+mi;
-    if(raw!==''&&v!==origCell(col,mi))s.over[k]=v;else delete s.over[k];
+    if(raw==='')delete s.over[k];else setCellTotal(col,mi,v);
     queueSave();return;
   }
   if(id==='d-base'&&s.detail){
-    s.baseEdit[s.detail.col+'-'+s.detail.mi]=pnum(e.target.value);
+    s.baseEdit[s.detail.col+'-'+s.detail.mi]=pnum(e.target.value);delete s.over[s.detail.col+'-'+s.detail.mi];
     document.getElementById('dt-total').textContent='฿'+fmt(cell(s.detail.col,s.detail.mi));
     return;
   }
