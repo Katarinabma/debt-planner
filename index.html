@@ -1166,7 +1166,7 @@ function splOk(){
   const c=splCalc(),col=COLS.find(x=>x.id===q.col);
   if(c.bad){toast(c.bad);return}
   if(c.R<=0){toast('ยอดที่ยกไปต้องมากกว่า 0');return}
-  addEntry({id:'e'+Date.now(),kind:'split',name:'แบ่งจ่าย '+col.name,col:q.col,amounts:c.out,k:c.k,from:q.mi,interest:c.intr,rate:q.rate,
+  addEntry({id:'e'+Date.now(),kind:'split',name:'แบ่งจ่าย '+col.name,col:q.col,amounts:c.out,k:c.k,from:q.mi,interest:c.intr,rate:q.rate,bill:c.A,pay:c.pay,
     label:'ยก ฿'+fmt(c.R)+' จาก '+lab(q.mi)+' ไป '+lab(q.mi+1)+(c.k>1?' – '+lab(q.mi+c.k):'')+(c.intr?' · ดอกเบี้ยประมาณ ฿'+fmt(c.intr)+' ('+q.rate+'%/ปี)':'')});
   s.sp=null;closeSheet(true);render();toast('แบ่งจ่าย '+col.name+' แล้ว');
 }
@@ -1302,7 +1302,7 @@ function setCellTotal(col,mi,v){
 function normOver(){
   Object.keys(s.over||{}).forEach(k=>{
     const i=k.lastIndexOf('-'),col=k.slice(0,i),mi=+k.slice(i+1),v=s.over[k];
-    if(v>=entryAmt(col,mi)){setCellTotal(col,mi,v)}
+    if(v>=entryAmt(col,mi)&&!splitOut(col,mi)){setCellTotal(col,mi,v)}
   });
 }
 function shiftOver(e,sign){
@@ -1319,7 +1319,8 @@ function cellInner(){
   const pd=!!s.paid[mi+'-'+col],ov=isOver(col,mi),orig=origCell(col,mi);
   return '<h3>'+esc(c.name)+' · '+labFull(mi)+'</h3>'
    +'<button class="btn'+(pd?' ghost':'')+'" data-act="cellpay">'+(pd?'ยกเลิกการติ๊ก (ยังไม่จ่าย)':(splitOut(col,mi)>0?'ติ๊กว่าจ่ายส่วนนี้แล้ว':'ติ๊กว่าจ่ายแล้ว'))+'</button>'
-   +'<div class="field"><label for="c-amt">ยอดช่องนี้ (บาท)</label><input id="c-amt" class="num" inputmode=\"decimal\" value="'+(cell(col,mi)||'')+'" placeholder="0"></div>'
+   +(splitOut(col,mi)>0?'<div class="field"><label for="c-bill">ยอดบิลเต็มเดือนนี้ (บาท)</label><input id="c-bill" class="num" inputmode="decimal" value="'+r2(cell(col,mi)+splitOut(col,mi))+'"></div><p class="note" style="margin:0">ยกไปเดือนหน้า ฿'+fmt(splitOut(col,mi))+' · ช่องด้านล่างคือส่วนที่จ่ายเดือนนี้ = บิลเต็ม − ยอดที่ยก ถ้ายอดบิลเต็มไม่ตรง แก้ที่ช่องนี้ ยอดจ่ายเดือนนี้จะปรับเอง</p>':'')
+   +'<div class="field"><label for="c-amt">'+(splitOut(col,mi)>0?'ส่วนที่จ่ายเดือนนี้ (บาท)':'ยอดช่องนี้ (บาท)')+'</label><input id="c-amt" class="num" inputmode=\"decimal\" value="'+(cell(col,mi)||'')+'" placeholder="0"></div>'
    +'<p class="note" style="margin:0" id="c-note">'+(ov?'แก้ยอดเองอยู่ · ยอดตามรายการเดิม ฿'+fmt(orig):'ยอดตามรายการ ฿'+fmt(orig)+' · พิมพ์ยอดใหม่เพื่อแก้เฉพาะช่องนี้')+'</p>'
    +'<div class="cc-act" style="margin:0">'+(ov?'<button class="btn ghost sm" data-act="cellreset">คืนยอดเดิม</button>':'')+'<button class="btn ghost sm" data-act="celldetail">ดูรายการข้างใน</button>'+(origCell(col,mi)>0&&!pd?'<button class="btn sm" data-act="cellspl">จ่ายไม่หมด · ยกยอดพร้อมดอก</button>':'')+'</div>'
    +'<button class="btn" data-act="close">เสร็จ</button>';
@@ -1752,7 +1753,7 @@ function importFile(file){
 /* ---------- events ---------- */
 let swallow=false;
 /* ---------- always-fresh loading (GitHub Pages caches pages for minutes) ---------- */
-const BUILD='20261210-1735';
+const BUILD='20261210-1739';
 try{if(/[?&]u=\d+/.test(location.search))history.replaceState(null,'',location.pathname+location.hash)}catch(_){}
 function hardRefresh(btn){
   if(btn&&btn.classList)btn.classList.add('spin');
@@ -1890,6 +1891,12 @@ function onField(e){
     if(id==='sp-k'){s.sp.k=+e.target.value;document.getElementById('sp-kv').textContent=s.sp.k}
     const pv=document.getElementById('sp-pv');if(pv)pv.innerHTML=splPv();
     return;
+  }
+  if(id==='c-bill'&&s.cellsel){
+    const {col,mi}=s.cellsel,b=pnum(e.target.value.replace(/[^\d.]/g,'')),o=splitOut(col,mi);
+    setCellTotal(col,mi,Math.max(0,r2(b-o)));
+    const a=document.getElementById('c-amt');if(a)a.value=cell(col,mi);
+    queueSave();return;
   }
   if(id==='c-amt'&&s.cellsel){
     const {col,mi}=s.cellsel,raw=e.target.value.replace(/[^\d.]/g,''),v=pnum(raw),k=col+'-'+mi;
