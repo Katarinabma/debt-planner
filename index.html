@@ -91,7 +91,7 @@ nav .navadd{color:#fff}
 .av{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;color:#fff;font-family:var(--display);font-weight:600;font-size:12px;letter-spacing:.2px}
 .namebtn{all:unset;display:block;cursor:pointer;min-width:0}
 .namebtn:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:6px}
-.namebtn strong{font-weight:600;display:block;overflow-wrap:anywhere}
+.namebtn strong{font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;line-height:1.3}
 .namebtn small{color:var(--muted);font-size:12px;display:block}
 .namebtn small.late{color:var(--bad);font-weight:600}
 .namebtn small.soon{color:var(--warn);font-weight:600}
@@ -1752,7 +1752,7 @@ function importFile(file){
 /* ---------- events ---------- */
 let swallow=false;
 /* ---------- always-fresh loading (GitHub Pages caches pages for minutes) ---------- */
-const BUILD='20261210-1734';
+const BUILD='20261210-1735';
 try{if(/[?&]u=\d+/.test(location.search))history.replaceState(null,'',location.pathname+location.hash)}catch(_){}
 function hardRefresh(btn){
   if(btn&&btn.classList)btn.classList.add('spin');
