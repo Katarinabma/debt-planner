@@ -1719,7 +1719,21 @@ function showLock(){
   const el=document.createElement('div');el.id='lock';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');
   document.body.appendChild(el);lockBuf='';paintLock('');document.body.classList.add('locked');
 }
-function hideLock(){const el=document.getElementById('lock');if(el)el.remove();document.body.classList.remove('locked');lockBuf='';lockFails=0}
+let pendingRoute=null;
+function runRoute(h){
+  try{history.replaceState(null,'',location.pathname+location.search)}catch(_){}
+  if(h==='add'){s.tab='month';render();openAdd()}
+  else if(h==='today'){s.tab='month';render()}
+  else if(h==='cards'){s.tab='cards';render()}
+}
+function quickRoute(){
+  const h=location.hash.replace('#','');
+  if(!['add','today','cards'].includes(h))return;
+  if(document.getElementById('lock')){pendingRoute=h;return}
+  runRoute(h);
+}
+window.addEventListener('hashchange',quickRoute);
+function hideLock(){const el=document.getElementById('lock');if(el)el.remove();document.body.classList.remove('locked');lockBuf='';lockFails=0;if(pendingRoute){const h=pendingRoute;pendingRoute=null;runRoute(h)}}
 async function lockKey(k){
   const i=pinInfo();if(!i)return hideLock();
   if(Date.now()<lockUntil){paintLock('ลองใหม่ได้ในอีก '+Math.ceil((lockUntil-Date.now())/1000)+' วินาที');return}
@@ -1777,6 +1791,7 @@ async function boot(){
   sync.lh=hashOf(persist());
   render();
   showLock();
+  quickRoute();
   checkNew();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkNew()});
   document.addEventListener('gesturestart',e=>e.preventDefault());
   ['gesturechange','gestureend'].forEach(n=>document.addEventListener(n,e=>e.preventDefault()));
@@ -1812,7 +1827,7 @@ function importFile(file){
 /* ---------- events ---------- */
 let swallow=false;
 /* ---------- always-fresh loading (GitHub Pages caches pages for minutes) ---------- */
-const BUILD='20261210-1803';
+const BUILD='20261210-1815';
 try{if(/[?&]u=\d+/.test(location.search))history.replaceState(null,'',location.pathname+location.hash)}catch(_){}
 function hardRefresh(btn){
   if(btn&&btn.classList)btn.classList.add('spin');
