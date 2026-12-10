@@ -952,6 +952,7 @@ function interestOf(f){const r=interestRaw(f);return r-dscOf(f,r)}
 function planAdd(f){
   const A=Math.max(0,r2(f.amt||0)),k=f.to-f.from+1;
   if(!A||k<1)return {};
+  if(f.rep){const o={};for(let i=f.from;i<MONTHS.length;i++)o[i]=(f.over&&f.over[i]!==undefined)?f.over[i]:A;return o}
   const cp=f.iu==='card'?cardPlan(f):null;
   if(cp){
     const o={};
@@ -1045,7 +1046,7 @@ function openAdd(colId,blank){
    +'<div class="hint" id="f-ihint"></div></div>'
    +'<div class="fgrp"><div class="two"><div class="field"><label for="f-from">ผ่อนตั้งแต่ (แถวในตาราง)</label><select id="f-from">'+monthOptions(f.from)+'</select></div>'
    +'<div class="field"><label for="f-to">ถึง</label><select id="f-to">'+monthOptions(f.to)+'</select></div></div>'
-   +'<div class="qchips"><button data-act="q" data-k="1">เดือนเดียว</button><button data-act="q" data-k="3">3 เดือน</button><button data-act="q" data-k="6">6 เดือน</button><button data-act="q" data-k="10">10 เดือน</button></div></div>'
+   +'<div class="qchips"><button data-act="q" data-k="1">เดือนเดียว</button><button data-act="q" data-k="3">3 เดือน</button><button data-act="q" data-k="6">6 เดือน</button><button data-act="q" data-k="10">10 เดือน</button><button data-act="q" data-k="0" id="q-rep">♾ ทุกเดือน ไม่สิ้นสุด</button></div></div>'
    +'<div id="pv"></div>'
    +'<div style="display:flex;gap:8px"><button class="btn ghost" data-act="close" style="flex:1">ยกเลิก</button><button class="btn" data-act="apply" style="flex:1">ลงรายการ</button></div>');
   document.getElementById('f-iu').value=f.iu;
@@ -1192,6 +1193,7 @@ function refreshForm(){
     const c=COLS.find(x=>x.id===f.col),nc=nextCycle(c),h=document.getElementById('f-hint');
     if(h)h.textContent=c.card?'รูดวันนี้ ตัดรอบ '+dm(nc.cut)+' จ่ายครั้งแรกได้ '+dm(nc.due):'ครบกำหนดทุกวันที่ '+c.due+' · งวดแรกใกล้สุดคือ '+dm(nc.due);
     syncAddUi();
+    {const lb=document.querySelector('label[for="f-amt"]');if(lb)lb.textContent=f.rep?'ยอดต่อเดือน (บาท) · ซ้ำทุกเดือน':'ยอด (บาท)';const qr=document.getElementById('q-rep');if(qr)qr.style.fontWeight=f.rep?'700':'';}
     const ih=document.getElementById('f-ihint');
     if(ih){
       if(f.iu==='card'&&c.card){
@@ -1229,15 +1231,17 @@ function readForm(e){
   if(id==='f-col'){
     const k=f.to-f.from+1;f.col=g('f-col').value;{const cc2=COLS.find(x=>x.id===f.col);f.iu=isStd(cc2)?'card':'yr';g('f-iu').value=f.iu;if(cc2&&cc2.card&&cardType(cc2)==='other'){f.int=cardRate(cc2);g('f-int').value=f.int||''}}f.from=suggestFrom(f.col);f.to=Math.min(MONTHS.length-1,f.from+k-1);
   }else if(id==='f-from'){
-    f.from=+g('f-from').value;if(f.to<f.from)f.to=f.from;
+    f.from=+g('f-from').value;if(f.rep)f.to=MONTHS.length-1;else if(f.to<f.from)f.to=f.from;
   }else if(id==='f-to'){
-    f.to=+g('f-to').value;if(f.to<f.from)f.to=f.from;
+    f.rep=false;f.to=+g('f-to').value;if(f.to<f.from)f.to=f.from;
   }
   g('f-from').value=f.from;g('f-to').value=f.to;
   refreshForm();
 }
 function setK(k){
-  const f=s.form;f.to=Math.min(MONTHS.length-1,f.from+k-1);f.over={};
+  const f=s.form;f.over={};f.rep=k===0;
+  if(f.rep){f.to=MONTHS.length-1;f.int=0;f.dsc=0;f.zero=false;const a=document.getElementById('f-int');if(a)a.value=0}
+  else f.to=Math.min(MONTHS.length-1,f.from+k-1);
   document.getElementById('f-to').value=f.to;refreshForm();
 }
 function closeSheet(silent){
@@ -1255,12 +1259,12 @@ function apply(){
   }
   const plan=planAdd(f);
   if(!Object.keys(plan).length||!f.name.trim()){toast('เลือกรายการและใส่ยอดเงินก่อนครับ');return}
-  const k=f.to-f.from+1,sum=Object.values(plan).reduce((t,v)=>t+v,0),intr=Math.max(0,r2(sum-f.amt));
+  const k=f.to-f.from+1,sum=Object.values(plan).reduce((t,v)=>t+v,0),intr=f.rep?0:Math.max(0,r2(sum-f.amt));
   const cat=f.cat==='__x'?(f.catx.trim()?'x:'+f.catx.trim():''):f.cat;
-  addEntry({id:'e'+Date.now(),kind:'add',name:f.name.trim(),cat,col:f.col,amounts:plan,k,from:f.from,interest:intr,
-    label:col.name+' · ฿'+fmt(f.amt)+(intr?' + ดอกเบี้ย ฿'+fmt(intr):'')+' · '+lab(f.from)+(k>1?' – '+lab(f.to)+' ('+k+' เดือน)':'')});
+  addEntry({id:'e'+Date.now(),kind:'add',name:f.name.trim(),cat,col:f.col,amounts:plan,k,from:f.from,interest:intr,rep:f.rep?r2(f.amt):0,
+    label:f.rep?col.name+' · ฿'+fmt(f.amt)+' ทุกเดือน ไม่สิ้นสุด · ตั้งแต่ '+lab(f.from):col.name+' · ฿'+fmt(f.amt)+(intr?' + ดอกเบี้ย ฿'+fmt(intr):'')+' · '+lab(f.from)+(k>1?' – '+lab(f.to)+' ('+k+' เดือน)':'')});
   closeSheet(true);s.tab='table';render();
-  toast('ลง "'+f.name.trim()+'" แล้ว ยอด '+k+' เดือนอัปเดตให้ในตาราง');
+  toast(f.rep?'ลง "'+f.name.trim()+'" ซ้ำทุกเดือนแล้ว':'ลง "'+f.name.trim()+'" แล้ว ยอด '+k+' เดือนอัปเดตให้ในตาราง');
 }
 
 /* ---------- detail sheet ---------- */
@@ -1471,6 +1475,7 @@ function applyData(d){
   s.n=d.n||3;s.sal=pad(d.sal);s.carry=pad(d.carry||[],0);s.paid=d.paid||{};s.entries=d.entries||[];s.baseEdit=d.baseEdit||{};s.over=d.over||{};
   COLS=d.cols;s.hol=d.hol||[];setHol(s.hol);
   s.mi=cur();
+  s.entries.forEach(e=>{if(e.rep>0){e.amounts=e.amounts||{};for(let i=e.from;i<MONTHS.length;i++)if(!(i in e.amounts))e.amounts[i]=e.rep}});
   try{normOver()}catch(_){}
   return true;
 }
@@ -1742,7 +1747,7 @@ function importFile(file){
 /* ---------- events ---------- */
 let swallow=false;
 /* ---------- always-fresh loading (GitHub Pages caches pages for minutes) ---------- */
-const BUILD='20261210-1700';
+const BUILD='20261210-1723';
 try{if(/[?&]u=\d+/.test(location.search))history.replaceState(null,'',location.pathname+location.hash)}catch(_){}
 function hardRefresh(btn){
   if(btn&&btn.classList)btn.classList.add('spin');
