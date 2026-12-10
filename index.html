@@ -858,7 +858,7 @@ function viewSettings(){
   +'<table class="plain">'+dates+'</table><p class="note">เงินเดือนที่เข้าปลายเดือน ใช้จ่ายสำหรับเดือนถัดไป รอบเงินเดือนจึงเริ่มวันที่เงินเข้า</p></div>'
   +'<div class="sec-h"><h2>วันหยุดราชการเพิ่มเติม</h2></div><div class="card"><p class="note" style="margin-top:0">ใช้คำนวณวันเงินเดือนเข้า (ข้ามวันหยุด) ใส่วันที่ละบรรทัด รูปแบบ 2027-04-13</p><textarea class="sal-in" id="hol-in" rows="4" style="text-align:left" placeholder="2027-04-13&#10;2027-04-14&#10;2027-04-15">'+esc((s.hol||[]).join('\n'))+'</textarea></div>'
   +'<div class="sec-h"><h2>สำรองข้อมูล</h2></div><div class="card"><div class="cc-act" style="margin-top:0"><button class="btn sm" data-act="export">ส่งออกไฟล์ JSON</button><button class="btn ghost sm" data-act="import">นำเข้าไฟล์ JSON</button></div><input type="file" id="imp-file" accept=".json,application/json" hidden></div>'
-  +pinCard()
+  +ovrCard()+pinCard()
   +'<div class="card"><button class="btn ghost" data-act="reset">'+(s.resetArm?'กดอีกครั้งเพื่อยืนยัน (ล้างข้อมูลทั้งหมดในบัญชีนี้)':'ล้างข้อมูลทั้งหมด')+'</button></div>';
 }
 
@@ -1674,6 +1674,11 @@ async function savePin(mode){
   try{localStorage.setItem(PIN_KEY,JSON.stringify({salt,len:a.length,h:await pinHash(a,salt)}))}catch(_){toast('บันทึก PIN ไม่ได้');return}
   closeSheet(true);render();toast('ตั้ง PIN แล้ว');
 }
+function ovrCard(){
+  const n=Object.keys(s.over||{}).length;
+  if(!n)return '';
+  return '<div class="sec-h"><h2>ยอดที่แก้เองในตาราง</h2><span>'+n+' ช่อง</span></div><div class="card"><p class="note" style="margin:0 0 8px">ช่องเหล่านี้ใช้ยอดที่คุณพิมพ์เอง ไม่ใช่ยอดรวมจากรายการ ถ้ายอดรวมไม่ตรงให้ล้าง แล้วทุกช่องจะกลับไปใช้ยอดที่กรอก + รายการ</p><button class="btn sm" data-act="ovrclear">ล้างยอดที่แก้เองทั้งหมด ('+n+' ช่อง)</button></div>';
+}
 function pinCard(){
   const has=!!pinInfo();
   return '<div class="sec-h"><h2>ล็อคแอพด้วย PIN</h2><span>'+(has?'เปิดอยู่':'ปิดอยู่')+'</span></div><div class="card"><p class="note" style="margin-top:0">'+(has?'แอพจะขอ PIN ทุกครั้งที่เปิด และเมื่อกลับมาหลังพักจอเกิน 30 วินาที':'ตั้ง PIN 4–6 หลักเพื่อกันคนอื่นเปิดดูข้อมูลการเงิน')+'</p><div class="cc-act" style="margin:0">'
@@ -1719,7 +1724,7 @@ function importFile(file){
 /* ---------- events ---------- */
 let swallow=false;
 /* ---------- always-fresh loading (GitHub Pages caches pages for minutes) ---------- */
-const BUILD='20261210-1651';
+const BUILD='20261210-1652';
 try{if(/[?&]u=\d+/.test(location.search))history.replaceState(null,'',location.pathname+location.hash)}catch(_){}
 function hardRefresh(btn){
   if(btn&&btn.classList)btn.classList.add('spin');
@@ -1755,6 +1760,7 @@ document.addEventListener('click',e=>{
   else if(a==='detail')openDetail(t.dataset.id,+t.dataset.mi);
   else if(a==='cellsheet')openCell(t.dataset.id,+t.dataset.mi);
   else if(a==='cellpay'){const k=s.cellsel.mi+'-'+s.cellsel.col;s.paid[k]=!s.paid[k];repaintCell();queueSave()}
+  else if(a==='ovrclear'){const n=Object.keys(s.over).length;if(t.dataset.arm!=='1'){t.dataset.arm='1';t.textContent='กดอีกครั้งเพื่อยืนยันล้าง '+n+' ช่อง';return}s.over={};queueSave();render();toast('ล้างยอดที่แก้เองแล้ว')}
   else if(a==='dreset'){delete s.over[s.detail.col+'-'+s.detail.mi];repaintDetail();queueSave()}
   else if(a==='cellreset'){delete s.over[s.cellsel.col+'-'+s.cellsel.mi];repaintCell();queueSave()}
   else if(a==='cellspl'){const q=s.cellsel;closeSheet();openSpl(q.col,q.mi)}
