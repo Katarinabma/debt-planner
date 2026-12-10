@@ -1156,7 +1156,7 @@ function splOk(){
   const c=splCalc(),col=COLS.find(x=>x.id===q.col);
   if(c.bad){toast(c.bad);return}
   if(c.R<=0){toast('ยอดที่ยกไปต้องมากกว่า 0');return}
-  s.entries.push({id:'e'+Date.now(),kind:'split',name:'แบ่งจ่าย '+col.name,col:q.col,amounts:c.out,k:c.k,from:q.mi,interest:c.intr,rate:q.rate,
+  addEntry({id:'e'+Date.now(),kind:'split',name:'แบ่งจ่าย '+col.name,col:q.col,amounts:c.out,k:c.k,from:q.mi,interest:c.intr,rate:q.rate,
     label:'ยก ฿'+fmt(c.R)+' จาก '+lab(q.mi)+' ไป '+lab(q.mi+1)+(c.k>1?' – '+lab(q.mi+c.k):'')+(c.intr?' · ดอกเบี้ยประมาณ ฿'+fmt(c.intr)+' ('+q.rate+'%/ปี)':'')});
   s.sp=null;closeSheet(true);render();toast('แบ่งจ่าย '+col.name+' แล้ว');
 }
@@ -1246,14 +1246,14 @@ function apply(){
   const col=COLS.find(c=>c.id===f.col);
   if(f.kind==='split'){
     const plan=planSplit(f),cu=cur(),ks=Object.keys(plan).length;
-    s.entries.push({id:'e'+Date.now(),kind:'split',name:'แบ่งจ่าย '+col.name,col:f.col,amounts:plan,k:ks,from:cu,interest:0,label:'แบ่งยอด '+lab(cu)+' เป็น '+ks+' เดือน ('+lab(cu)+' – '+lab(cu+ks-1)+')'});
+    addEntry({id:'e'+Date.now(),kind:'split',name:'แบ่งจ่าย '+col.name,col:f.col,amounts:plan,k:ks,from:cu,interest:0,label:'แบ่งยอด '+lab(cu)+' เป็น '+ks+' เดือน ('+lab(cu)+' – '+lab(cu+ks-1)+')'});
     closeSheet(true);s.tab='table';render();toast('แบ่งจ่าย '+col.name+' เป็น '+ks+' เดือนแล้ว');return;
   }
   const plan=planAdd(f);
   if(!Object.keys(plan).length||!f.name.trim()){toast('เลือกรายการและใส่ยอดเงินก่อนครับ');return}
   const k=f.to-f.from+1,sum=Object.values(plan).reduce((t,v)=>t+v,0),intr=Math.max(0,r2(sum-f.amt));
   const cat=f.cat==='__x'?(f.catx.trim()?'x:'+f.catx.trim():''):f.cat;
-  s.entries.push({id:'e'+Date.now(),kind:'add',name:f.name.trim(),cat,col:f.col,amounts:plan,k,from:f.from,interest:intr,
+  addEntry({id:'e'+Date.now(),kind:'add',name:f.name.trim(),cat,col:f.col,amounts:plan,k,from:f.from,interest:intr,
     label:col.name+' · ฿'+fmt(f.amt)+(intr?' + ดอกเบี้ย ฿'+fmt(intr):'')+' · '+lab(f.from)+(k>1?' – '+lab(f.to)+' ('+k+' เดือน)':'')});
   closeSheet(true);s.tab='table';render();
   toast('ลง "'+f.name.trim()+'" แล้ว ยอด '+k+' เดือนอัปเดตให้ในตาราง');
@@ -1275,8 +1275,15 @@ function detailInner(){
    +'<div class="field"><label for="d-base">ยอดจากแอพบัตร / ที่กรอกเอง (บาท)</label><input id="d-base" class="num" inputmode=\"decimal\" value="'+baseOf(col,mi)+'"></div>'
    +'<div class="pv" style="padding:2px 12px">'+(lines||'<div class="dl"><small>ยังไม่มีรายการที่ลงใหม่ในรอบนี้</small></div>')
    +'<div class="dl total"><span>รวมรอบนี้</span><span class="num" id="dt-total">฿'+fmt(cell(col,mi))+'</span></div></div>'
+   +(isOver(col,mi)?'<div class="check info">ยอดช่องนี้ถูกแก้เองเป็น ฿'+fmt(cell(col,mi))+' (ตามรายการ+ยอดที่กรอก = ฿'+fmt(origCell(col,mi))+') <button class="btn ghost sm" data-act="dreset" style="margin-top:6px">คืนเป็นยอดตามรายการ</button></div>':'<p class="note" style="margin:0">รวมรอบนี้ = ยอดที่กรอกเอง + ทุกรายการข้างบน</p>')
    +'<div style="display:flex;gap:8px"><button class="btn ghost" data-act="close" style="flex:1">ปิด</button><button class="btn" data-act="add" data-id="'+col+'" style="flex:1">+ ลงรายการ</button></div>';
 }
+/* adding/removing an item keeps a hand-edited cell total in step (override moves by the same amount) */
+function shiftOver(e,sign){
+  Object.keys(e.amounts||{}).forEach(m=>{const k=e.col+'-'+m;if(k in s.over)s.over[k]=Math.max(0,r2(s.over[k]+sign*(e.amounts[m]||0)))});
+}
+function addEntry(e){s.entries.push(e);shiftOver(e,1)}
+function dropEntry(id){const e=s.entries.find(x=>x.id===id);if(e)shiftOver(e,-1);s.entries=s.entries.filter(x=>x.id!==id)}
 function openDetail(col,mi){s.detail={col,mi};mountSheet(detailInner())}
 function repaintDetail(){const sh=document.querySelector('#ov .sheet');if(sh)sh.innerHTML=detailInner()}
 
@@ -1712,7 +1719,7 @@ function importFile(file){
 /* ---------- events ---------- */
 let swallow=false;
 /* ---------- always-fresh loading (GitHub Pages caches pages for minutes) ---------- */
-const BUILD='20261128-0947';
+const BUILD='20261210-1651';
 try{if(/[?&]u=\d+/.test(location.search))history.replaceState(null,'',location.pathname+location.hash)}catch(_){}
 function hardRefresh(btn){
   if(btn&&btn.classList)btn.classList.add('spin');
@@ -1748,11 +1755,12 @@ document.addEventListener('click',e=>{
   else if(a==='detail')openDetail(t.dataset.id,+t.dataset.mi);
   else if(a==='cellsheet')openCell(t.dataset.id,+t.dataset.mi);
   else if(a==='cellpay'){const k=s.cellsel.mi+'-'+s.cellsel.col;s.paid[k]=!s.paid[k];repaintCell();queueSave()}
+  else if(a==='dreset'){delete s.over[s.detail.col+'-'+s.detail.mi];repaintDetail();queueSave()}
   else if(a==='cellreset'){delete s.over[s.cellsel.col+'-'+s.cellsel.mi];repaintCell();queueSave()}
   else if(a==='cellspl'){const q=s.cellsel;closeSheet();openSpl(q.col,q.mi)}
   else if(a==='celldetail'){const q=s.cellsel;closeSheet();openDetail(q.col,q.mi)}
   else if(a==='dmv'){s.detail.mi=Math.min(MONTHS.length-1,Math.max(0,s.detail.mi+ +t.dataset.d));repaintDetail()}
-  else if(a==='delE'){s.entries=s.entries.filter(x=>x.id!==t.dataset.id);repaintDetail();toast('ลบรายการแล้ว ยอดทุกเดือนกลับเป็นเดิม')}
+  else if(a==='delE'){dropEntry(t.dataset.id);repaintDetail();toast('ลบรายการแล้ว ยอดทุกเดือนกลับเป็นเดิม')}
   else if(a==='add'){const keep=s.detail&&s.detail.col;openAdd(t.dataset.id||keep,!!t.dataset.id)}
   else if(a==='newcol')openNewCol();
   else if(a==='editcol')openEditCol(t.dataset.id);
@@ -1765,11 +1773,11 @@ document.addEventListener('click',e=>{
   else if(a==='splok')splOk();
   else if(a==='splline'){const A=cell(s.sp.col,s.sp.mi),used=s.sp.lines.reduce((t,l)=>t+l.amt,0);s.sp.lines.push({amt:Math.max(0,A-used),date:''});repaintSpl()}
   else if(a==='spldel'){s.sp.lines.splice(+t.dataset.i,1);repaintSpl()}
-  else if(a==='splundo'){s.entries=s.entries.filter(x=>x.id!==t.dataset.id);closeSheet(true);render();toast('ยกเลิกการแบ่งจ่ายแล้ว')}
+  else if(a==='splundo'){dropEntry(t.dataset.id);closeSheet(true);render();toast('ยกเลิกการแบ่งจ่ายแล้ว')}
   else if(a==='q')setK(+t.dataset.k);
   else if(a==='close')closeSheet();
   else if(a==='apply')apply();
-  else if(a==='del'){s.entries=s.entries.filter(x=>x.id!==t.dataset.id);render();toast('ลบรายการแล้ว ยอดทุกเดือนกลับเป็นเดิม')}
+  else if(a==='del'){dropEntry(t.dataset.id);render();toast('ลบรายการแล้ว ยอดทุกเดือนกลับเป็นเดิม')}
   else if(a==='n'){s.n=Math.min(6,Math.max(1,s.n+ +t.dataset.d));s.mi=cur();render()}
   else if(a==='reset'){if(!s.resetArm){s.resetArm=true;render();return}closeSheet(true);s=initial();s.mi=cur();render();toast('ล้างข้อมูลแล้ว')}
   else if(a==='salrange'){const amt=pnum(document.getElementById('sr-amt').value);let f=+document.getElementById('sr-from').value,t=+document.getElementById('sr-to').value;if(t<f){const x=f;f=t;t=x}for(let i=f;i<=t;i++)s.sal[i]=amt;render();toast('ตั้งเงินเดือน ฿'+fmt(amt)+' ตั้งแต่ '+lab(f)+' ถึง '+lab(t)+' แล้ว')}
